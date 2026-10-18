@@ -4,7 +4,7 @@ Probability models for professional golf finishing-position markets (Winner, Top
 
 The underlying problem is one of pricing: estimating the probability of an outcome for each player, and comparing it with the price a market is offering. Much of the work has therefore gone into calibration, into validation that does not leak information between training and test data, and into checking whether apparent edges survive realistic prices and settlement rules.
 
-The project is in paper trading. No real money has been staked. Two bots record paper bets on Smarkets: the pre-event lay rule below, and backing the 54-hole leader. The bots run privately and are not part of this repository.
+The project is in paper trading. No real money has been staked. Two bots record paper bets on Betfair (Smarkets until 2026-10-18): the pre-event lay rule below, and backing the 54-hole leader. The bots run privately and are not part of this repository.
 
 ## Repository layout
 
@@ -161,13 +161,17 @@ The bucket is versioned, so any overwrite can be undone for 30 days, and `sam de
    ```
 2. Sign in with `aws login`, or with `aws configure` and an IAM user's access key. Use the region `eu-west-2`.
 3. In the AWS Billing console, add a zero-spend budget alert.
-4. Deploy:
+4. Store the Betfair login (the bots read prices through it; they place no bets) as SSM parameters, from `golfmodel/.env`, in PowerShell:
+   ```
+   Get-Content golfmodel/.env | ? { $_ -match '^BETFAIR_' } | % { $k, $v = $_ -split '=', 2; aws ssm put-parameter --name "/golf/$k" --type SecureString --value $v.Trim() --overwrite }
+   ```
+5. Deploy:
    ```
    sam build
    sam deploy --guided    # stack name golf-prediction-models, region eu-west-2; accept the defaults
    ```
    The bucket name is printed as `BucketName`. Until state is copied in, every run stops with "No bot state", by design.
-5. Copy in the bot state and the model bundles:
+6. Copy in the bot state and the model bundles:
    ```
    aws s3 sync ../golf-paper-trader/Output s3://BUCKET/Output
    aws s3 cp Output/Models/PGA_Trained_Models_S26.pkl s3://BUCKET/Output/Models/

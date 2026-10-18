@@ -41,6 +41,8 @@ Resources:
       Policies:
         - S3CrudPolicy:
             BucketName: !Ref Bucket
+        - SSMParameterReadPolicy:
+            ParameterName: golf/*       # the Betfair login (README)
       Events:
         Every20Minutes:
           Type: ScheduleV2
