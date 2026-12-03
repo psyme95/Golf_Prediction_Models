@@ -185,7 +185,7 @@ aws s3 cp Input/This_Week_PGA.csv s3://BUCKET/Input/
 aws s3 cp Input/This_Week_Euro.csv s3://BUCKET/Input/
 ```
 
-Each upload predicts that tour and loads the model odds into the lay bot. The predictions land in `s3://BUCKET/Output/Predictions/`.
+Each upload predicts that tour and loads the model odds into the lay bot. A second event on the same tour that week goes in as `This_Week_<TOUR>_2.csv`. The predictions land in `s3://BUCKET/Output/Predictions/`.
 
 #### Day to day
 
