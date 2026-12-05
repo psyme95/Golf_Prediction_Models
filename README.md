@@ -178,6 +178,12 @@ The bucket is versioned, so any overwrite can be undone for 30 days, and `sam de
    aws s3 cp Output/Models/Euro_Trained_Models_S26.pkl s3://BUCKET/Output/Models/
    ```
 
+7. Subscribe to the alert email, sent when Betfair shows round 3 over but ESPN doesn't, so the leader bot can't bet (confirm the link AWS emails you):
+   ```
+   $T = aws cloudformation describe-stacks --stack-name golf-prediction-models --query "Stacks[0].Outputs[?OutputKey=='AlertTopicArn'].OutputValue" --output text
+   aws sns subscribe --topic-arn $T --protocol email --notification-endpoint YOUR_EMAIL
+   ```
+
 #### Weekly
 
 ```
@@ -191,13 +197,36 @@ Each upload predicts that tour and loads the model odds into the lay bot. A seco
 
 - **Watch the runs:** `sam logs -n GolfFunction --stack-name golf-prediction-models --tail`.
 - **Trigger a run by hand:** `sam remote invoke GolfFunction --stack-name golf-prediction-models --event "{}"`.
-- **Reports:** pull the state, then run the bot's `report` locally:
-  ```
-  aws s3 sync s3://BUCKET/Output/PaperTrades Output/PaperTrades
-  ```
+- **Reports:** see below.
 - **After a code change:** `sam build && sam deploy`.
 - **After a retrain:** upload the new bundles. A new `SEASON_SUFFIX` also needs a redeploy.
 - **After `paper_trader.py refit`:** upload `model_params.json` to `Output/PaperTrades/`.
+
+#### Leader bot report
+
+`python analysis/paper_trader.py report` reads the bet log at `$GOLF_ROOT/Output/PaperTrades/paper_trades.csv`, or this repository's `Output/PaperTrades/` when `GOLF_ROOT` is unset. It prints:
+- one row per tour and strategy: bets, open, settled, wins, staked, net P&L after 2% commission on each event's positive net, ROI, and the Kelly bank
+- the same figures summed over both tours for each strategy (no bank, as banks are kept per tour)
+- any open bets
+
+Suspect bets (a leader by 3+ priced above 2.5) are left out of everything. DP World Tour is the live pick; PGA rows are watch-only.
+
+**From the GitHub bot** (the private `golf-paper-trader` repository, which commits its state after every run). Point `GOLF_ROOT` at a clone of it, so this repository's own state is left alone. In PowerShell:
+```
+git -C ../golf-paper-trader pull --ff-only
+$env:GOLF_ROOT = (Resolve-Path ../golf-paper-trader).Path
+python analysis/paper_trader.py report
+Remove-Item Env:GOLF_ROOT
+```
+The GitHub bot prices on Smarkets throughout: Betfair refuses logins from GitHub's runners.
+
+**From the AWS bot.** Copy its state from S3 into this repository, then report with `GOLF_ROOT` unset:
+```
+aws s3 sync s3://BUCKET/Output/PaperTrades Output/PaperTrades
+python analysis/paper_trader.py report
+```
+
+For the bet-by-bet rows, open `paper_trades.csv` in the same folder. Its `pnl` column is before commission.
 
 ## Background
 

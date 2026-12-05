@@ -38,11 +38,14 @@ Resources:
         Variables:
           BUCKET: !Ref Bucket
           GOLF_ROOT: /tmp/golf
+          ALERT_TOPIC: !Ref AlertTopic   # paper_trader.py alert_unseen_r3
       Policies:
         - S3CrudPolicy:
             BucketName: !Ref Bucket
         - SSMParameterReadPolicy:
             ParameterName: golf/*       # the Betfair login (README)
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertTopic.TopicName
       Events:
         Every20Minutes:
           Type: ScheduleV2
@@ -63,12 +66,41 @@ Resources:
       DockerContext: .
       Dockerfile: Dockerfile
 
+  # Emails when ESPN misses the gap between rounds 3 and 4. The email subscription is made
+  # with the CLI (README), so the address stays out of the template and samconfig.
+  AlertTopic:
+    Type: AWS::SNS::Topic
+
   Logs:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: /aws/lambda/golfmodel
       RetentionInDays: 30
 
+  # Read-only key for analysis/sync_results.ps1 (hourly copy of Output/ to the laptop).
+  # The access key is made with the CLI, not here, so the secret never sits in CloudFormation.
+  ResultsReader:
+    Type: AWS::IAM::User
+    Properties:
+      Policies:
+        - PolicyName: read-output
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt Bucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix: [Output/*]
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub "${Bucket.Arn}/Output/*"
+
 Outputs:
   BucketName:
     Value: !Ref Bucket
+  AlertTopicArn:
+    Value: !Ref AlertTopic
+  ResultsReaderUser:
+    Value: !Ref ResultsReader
