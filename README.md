@@ -15,8 +15,9 @@ golfmodel/        Python package and command-line interface
   modeling.py     grouped cross-validation, tuning, stacking and weekly predictions
   bayes.py        Bayesian field model (alternative to the ensemble)
   backtest.py     settlement, summaries, strategy grids and the walk-forward driver
+  baselines.py    the lay rule against four baselines (docs/backtest_results.md, 3.6)
 analysis/         back and each-way betting screens (other analysis scripts are kept private)
-tests/            smoke test on synthetic data
+tests/            smoke and baseline tests on synthetic data
 docs/             backtest results and paper-trading write-ups
 r_legacy/         the original R version of the model
 lambda_handler.py AWS Lambda entry point (Dockerfile, template.yaml: see Deploying to AWS)
@@ -72,6 +73,7 @@ The main findings were:
 - Better calibration in the longshot tail made the model lay many more extreme outsiders. Without an odds cap, this raised the Sharpe ratio but lowered the return on capital, so the cap is part of the rule.
 - Neither an expanding training window nor the Bayesian field model, with or without market prices, beat the rolling-window ensemble by more than chance. No alternative was best on both tours, and only the ensemble was profitable in every year on both tours.
 - Much of the apparent decline in the PGA edge was model error. PGA 2026 remains weak under every model and window tested, so a genuine decline cannot be ruled out.
+- The model selected better lays than chance and than laying every player below the cap. Its advantage over a two-input logistic regression on the bookmaker price and the player rating was, however, within chance on both tours, so most of the edge is available from those two inputs.
 - No back betting or each-way strategy survived realistic prices.
 - A tie-breaking error that leaked finishing order into bet ranking was found by its implausible result (618% ROI) and fixed.
 
@@ -84,6 +86,7 @@ Requires Python 3.13.
 ```
 pip install -r requirements.txt
 python -m tests.test_smoke          # synthetic data, runs in about a minute
+python -m tests.test_baselines      # synthetic data, runs in a few seconds
 ```
 
 With the raw files (`PGA.xlsx`, `Euro.xlsx`, `This_Week_PGA.csv`, `This_Week_Euro.csv`) in `Input/`:
@@ -100,6 +103,7 @@ The alternatives in the results were run with:
 ```
 python -m golfmodel walkforward --window expanding
 python -m golfmodel walkforward --model bayes --prior features   # or --prior market
+python -m golfmodel baselines --market Top20                      # the rule against four baselines
 ```
 
 `--parallel` runs both tours at once, with logs in `Output/Logs/`.

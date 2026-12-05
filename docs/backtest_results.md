@@ -180,6 +180,57 @@ Before the fixes, the PGA return declined in every year. The corrected ensemble 
 
 PGA 2026 nevertheless remains weak. Across the six configurations its return on liability ranged from −0.50% to +0.42%, so the weakness does not depend on the choice of model or training window. With five yearly observations, a genuine decline in the PGA edge cannot be ruled out. The European Tour shows no clear trend.
 
+### 3.6 Baselines
+
+A lay rule can be profitable for reasons unrelated to the model, for example if the exchange prices in the data are generous to layers, or if laying any player within the price range pays. To separate these effects, the Top 20 rule was compared with four baselines, each of which removes one ingredient of the rule (`python -m golfmodel baselines`, `golfmodel/baselines.py`):
+
+- **Lay all:** no model. Every player with lay odds below 50 is laid.
+- **Market:** the model odds are replaced by the bookmaker price for the market, de-vigged within each event.
+- **Simple model:** the ensemble is replaced by a logistic regression on two inputs, the bookmaker log-odds and the field z-score of the player rating, refitted on the same rolling training window.
+- **Matched random:** the ensemble's number of lays in each event and narrow odds band is retained, but the players are drawn at random (1,000 draws). As the price distribution and liability are held approximately constant, any difference reflects the selection of players alone.
+
+All strategies were settled as in Section 3.1, and every event was counted, including those in which a strategy placed no bets, so that Sharpe ratios are directly comparable. Intervals for the fixed baselines come from the paired bootstrap described in Section 1. For matched random, the proportion of draws that matched or exceeded the ensemble's return on liability is reported instead, and serves as a one-sided p-value for the hypothesis that the model selects lays no better than chance.
+
+**Table 8.** Top 20 lay strategy (lay odds below 50) against the baselines, at the raw files' lay prices, per £1 of lay stake (2022–2026). The gain is the ensemble's return on liability minus the baseline's, in percentage points, with its 95% bootstrap interval. Matched random shows the median of 1,000 draws, and the proportion of draws that did at least as well as the ensemble.
+
+| Tour | Strategy | Bets per event | RoL | Sharpe | Years profitable | Ensemble gain in RoL |
+|---|---|---|---|---|---|---|
+| PGA | Ensemble | 81.4 | 1.31% | 0.504 | 5/5 | |
+| PGA | Lay all | 120.3 | 0.90% | 0.472 | 4/5 | +0.41 (0.10 to 0.73) |
+| PGA | Market | 86.7 | 0.81% | 0.332 | 4/5 | +0.50 (0.12 to 0.89) |
+| PGA | Simple model | 95.2 | 1.19% | 0.570 | 5/5 | +0.12 (−0.16 to 0.40) |
+| PGA | Matched random | 81.4 | 1.06% | 0.430 | 5/5 | +0.25 (2.8% of draws) |
+| Euro | Ensemble | 79.3 | 1.19% | 0.496 | 5/5 | |
+| Euro | Lay all | 133.3 | 0.44% | 0.252 | 4/5 | +0.75 (0.41 to 1.11) |
+| Euro | Market | 84.0 | 1.08% | 0.390 | 5/5 | +0.11 (−0.35 to 0.56) |
+| Euro | Simple model | 88.3 | 1.01% | 0.446 | 5/5 | +0.18 (−0.16 to 0.50) |
+| Euro | Matched random | 79.3 | 0.81% | 0.310 | 5/5 | +0.38 (0.5% of draws) |
+
+The ensemble selected better lays than chance on both tours. Only 2.8% of the matched random draws on the PGA Tour, and 0.5% on the European Tour, matched its return on liability. The central 95% of draws returned 0.83–1.31% and 0.53–1.11% respectively, against 1.31% and 1.19% for the ensemble. The ensemble also outperformed laying every player below the cap on both tours, and laying at the de-vigged bookmaker price on the PGA Tour, with intervals that exclude zero. Against the bookmaker price on the European Tour, the interval included zero.
+
+The ensemble did not outperform the simple model by more than chance on either tour. Its gain in return on liability was 0.12 percentage points on the PGA Tour and 0.18 on the European Tour, and both intervals included zero. The simple model had the higher Sharpe ratio on the PGA Tour (0.570 against 0.504; 95% interval for the difference −0.24 to +0.10), and was profitable in all five years on both tours. It laid more players per event than the ensemble, and therefore carried more liability for a similar profit. It was also weaker in 2026 on both tours (Table 9).
+
+**Table 9.** Return on liability (%) by test year, Top 20, lay odds below 50, at the raw files' lay prices.
+
+| Tour | Strategy | 2022 | 2023 | 2024 | 2025 | 2026 (to 16/08) |
+|---|---|---|---|---|---|---|
+| PGA | Ensemble | 1.53 | 1.19 | 1.33 | 1.50 | 0.34 |
+| PGA | Lay all | 1.17 | 1.06 | 1.16 | 0.90 | −0.68 |
+| PGA | Market | 0.33 | 1.06 | 1.00 | 1.26 | −0.20 |
+| PGA | Simple model | 1.51 | 1.21 | 1.35 | 0.97 | 0.09 |
+| Euro | Ensemble | 1.76 | 0.90 | 0.97 | 1.26 | 0.98 |
+| Euro | Lay all | 0.84 | 0.47 | 0.36 | 0.34 | −0.33 |
+| Euro | Market | 0.92 | 0.55 | 1.41 | 1.41 | 0.42 |
+| Euro | Simple model | 1.80 | 1.53 | 0.36 | 0.95 | 0.42 |
+
+These results indicate that most of the lay edge can be obtained from the bookmaker price and the player rating alone, and that the additional contribution of the five-model stack cannot be distinguished from zero with five test years. The ensemble was retained, as no baseline was better on either tour, and its 2026 return on liability was higher than that of every baseline in Table 9 on both tours. The simple model is nevertheless a credible alternative at a small fraction of the training cost, and recording its lays alongside the ensemble's in paper trading would be an inexpensive way to test the difference forward.
+
+Three caveats apply:
+
+- The Top 20 comparison used the raw files' lay prices, which Section 3b shows to be optimistic. All strategies were priced identically, so the differences between them are less affected than the absolute returns, although this assumes that the price error is similar across the players each strategy lays.
+- The same comparison at Betfair archive prices (last trade plus one tick) was run for the Winner market only. There, every strategy was approximately break-even (ensemble −0.01% on the PGA Tour and −0.03% on the European Tour), consistent with Section 3b.
+- As with the rest of Section 3, the rule and its odds cap were chosen after inspecting these predictions (Section 6).
+
 ## 3b. Re-pricing at Betfair archive prices (October 2026)
 
 **Why.** The raw files' Top-N lay prices (`Lay_top5/10/20`) are often not prices anyone could have laid at.

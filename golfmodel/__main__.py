@@ -6,6 +6,8 @@
   python -m golfmodel season      [--year Y] [--no-grid]
   python -m golfmodel walkforward [--trials N] [--window rolling|expanding]
                                   [--model ensemble|bayes] [--tag NAME] ...
+  python -m golfmodel baselines   [--market Top20|all] [--tag NAME]
+                                  [--prices raw|archive] [--random N]
   python -m golfmodel paper       --date dd-mm-yyyy
 
 All commands except paper take --tour PGA|Euro (default: both).
@@ -19,7 +21,8 @@ from datetime import datetime
 
 import pandas as pd
 
-from .config import ANCHORS, LOGS_DIR, OPTUNA_TRIALS, PAPER_DIR, RANDOM_SEED, TOURS, WINDOWS
+from .config import (ANCHORS, COMMISSION, LOGS_DIR, MARKETS, OPTUNA_TRIALS, PAPER_DIR,
+                     RANDOM_SEED, TOURS, WINDOWS)
 
 # Consoles on legacy code pages (cp1252) can't encode characters like '→';
 # degrade them to '?' instead of crashing with UnicodeEncodeError.
@@ -115,6 +118,13 @@ def cmd_walkforward(args):
                         labels=args.labels, features=args.features,
                         objective=args.objective, window=args.window,
                         anchor=args.anchor)
+
+
+def cmd_baselines(args):
+    from .baselines import run
+    markets = list(MARKETS) if args.market == "all" else [args.market]
+    run(_tours(args), markets, tag=args.tag, prices=args.prices,
+        n_random=args.random, commission=args.commission)
 
 
 def cmd_paper(args):
@@ -216,7 +226,8 @@ def main():
         "--objective": objective_arg,
         "--anchor": dict(choices=ANCHORS, default="book",
                          help="book = raw-file odds as the meta-model's market input (default); "
-                              "exchange = Betfair archive price before the off"),
+                              "exchange = Betfair archive price before the off; "
+                              "none = no market input"),
         "--model": dict(choices=["ensemble", "bayes"], default="ensemble",
                         help="ensemble = per-market classifier stacks (default); "
                              "bayes = posterior-predictive field simulation, all "
@@ -226,6 +237,15 @@ def main():
         "--prior": dict(choices=["features", "market"], default="features",
                         help="bayes only. features = skill/course-fit, market-blind "
                              "(default); market = + de-vigged cross-market prices"),
+    })
+    add("baselines", cmd_baselines, **{
+        "--market": dict(choices=list(MARKETS) + ["all"], default="Top20"),
+        "--tag": dict(default=None, help="the walk-forward run to score (its --tag)"),
+        "--prices": dict(choices=["raw", "archive"], default="raw",
+                         help="raw = the raw files' lay quotes (default); "
+                              "archive = Betfair archive last trade + 1 tick"),
+        "--random": dict(type=int, default=1000, help="matched-random draws"),
+        "--commission": dict(type=float, default=COMMISSION),
     })
     p_paper = sub.add_parser("paper")
     p_paper.add_argument("--date", required=True, help="dd-mm-yyyy")
