@@ -39,7 +39,8 @@ MARKETS = {
 # Meta-model market anchor. "book" = the raw files' MARKETS odds_col (bookmaker-like
 # prices); "exchange" = the Betfair archive's last traded price before the off
 # (Output/Notes/inplay_archive/data/market_prices.parquet), joined at train time.
-ANCHORS = ["book", "exchange"]
+# "none" = no market input (book odds still choose which rows are predicted).
+ANCHORS = ["book", "exchange", "none"]
 EXCHANGE_ODDS_COLS = {"Winner": "BF_win", "Top5": "BF_top5", "Top10": "BF_top10", "Top20": "BF_top20"}
 ARCHIVE_PRICES = OUTPUT_DIR / "Notes" / "inplay_archive" / "data" / "market_prices.parquet"
 

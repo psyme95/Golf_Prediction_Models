@@ -870,7 +870,7 @@ def run_walkforward(tour_key: str, n_trials: int, start_year: int = None,
                         print(f"    {market_name}: skipped ({n_pos} positives)")
                         continue
                 result = train_market(market_name, train_df, tour_key,
-                                      cfg["use_meta_odds"], n_trials, window_dir,
+                                      cfg["use_meta_odds"] and anchor != "none", n_trials, window_dir,
                                       labels=labels, features=features,
                                       objective=objective, anchor=anchor)
                 if result is not None:
