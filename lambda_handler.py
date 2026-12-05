@@ -4,7 +4,7 @@ Every run copies the bots' state from S3 into /tmp/golf (GOLF_ROOT), runs both
 paper-trading bots, and writes back the files that changed. A run triggered by
 uploading Input/This_Week_<TOUR>[_2].csv first preprocesses and predicts that tour
 and loads the model odds into the lay bot, as analysis/start_week.py does locally.
-The Betfair login comes from SSM parameters /golf/BETFAIR_* (README).
+The Betfair login and the Tour-Tips key come from the SSM parameters /golf/* (README).
 """
 import hashlib
 import os
@@ -20,7 +20,7 @@ ROOT = Path(os.environ["GOLF_ROOT"])
 CODE = Path(__file__).resolve().parent
 STATE = ["Output/PaperTrades/", "Output/LayTrades/"]
 WEEKLY = "Input/This_Week_"
-SECRETS = ["BETFAIR_APP_KEY", "BETFAIR_USER", "BETFAIR_PASS"]
+SECRETS = ["BETFAIR_APP_KEY", "BETFAIR_USER", "BETFAIR_PASS", "TOURTIPS_API_KEY"]   # Tour-Tips: settlement fallback
 
 s3 = boto3.client("s3")
 for p in boto3.client("ssm").get_parameters(Names=[f"/golf/{k}" for k in SECRETS],

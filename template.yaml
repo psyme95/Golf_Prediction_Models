@@ -66,10 +66,32 @@ Resources:
       DockerContext: .
       Dockerfile: Dockerfile
 
-  # Emails when ESPN misses the gap between rounds 3 and 4. The email subscription is made
-  # with the CLI (README), so the address stays out of the template and samconfig.
+  # Alert emails: ESPN missing the gap between rounds 3 and 4 (paper_trader.py), and failed
+  # runs (ErrorAlarm). The subscription is made with the CLI (README), which keeps the email
+  # address out of the template and samconfig.
   AlertTopic:
     Type: AWS::SNS::Topic
+
+  # Emails through AlertTopic when runs fail, and again once they succeed. Each failed run
+  # counts up to 3 errors, as Lambda retries a failed scheduled run twice, so a threshold of
+  # 3 in an hour alerts on a run that failed every attempt but not on one transient error.
+  ErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: A golf Lambda run failed on every attempt. See the log (README, Day to day).
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref GolfFunction
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
 
   Logs:
     Type: AWS::Logs::LogGroup

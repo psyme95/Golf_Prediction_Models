@@ -161,9 +161,9 @@ The bucket is versioned, so any overwrite can be undone for 30 days, and `sam de
    ```
 2. Sign in with `aws login`, or with `aws configure` and an IAM user's access key. Use the region `eu-west-2`.
 3. In the AWS Billing console, add a zero-spend budget alert.
-4. Store the Betfair login (the bots read prices through it; they place no bets) as SSM parameters, from `golfmodel/.env`, in PowerShell:
+4. Store the Betfair login and the Tour-Tips API key as SSM parameters, from `golfmodel/.env`, in PowerShell. The bots read Betfair prices through the login but place no bets, and the lay bot uses the Tour-Tips key only as a fallback for settlement (see Alerts and fallbacks):
    ```
-   Get-Content golfmodel/.env | ? { $_ -match '^BETFAIR_' } | % { $k, $v = $_ -split '=', 2; aws ssm put-parameter --name "/golf/$k" --type SecureString --value $v.Trim() --overwrite }
+   Get-Content golfmodel/.env | ? { $_ -match '^(BETFAIR_|TOURTIPS_API_KEY=)' } | % { $k, $v = $_ -split '=', 2; aws ssm put-parameter --name "/golf/$k" --type SecureString --value $v.Trim() --overwrite }
    ```
 5. Deploy:
    ```
@@ -178,7 +178,7 @@ The bucket is versioned, so any overwrite can be undone for 30 days, and `sam de
    aws s3 cp Output/Models/Euro_Trained_Models_S26.pkl s3://BUCKET/Output/Models/
    ```
 
-7. Subscribe to the alert email, sent when Betfair shows round 3 over but ESPN doesn't, so the leader bot can't bet (confirm the link AWS emails you):
+7. Subscribe to the alert emails (see Alerts and fallbacks), then confirm the subscription through the link that AWS sends. The address is given here rather than in the template, which keeps it out of the repository:
    ```
    $T = aws cloudformation describe-stacks --stack-name golf-prediction-models --query "Stacks[0].Outputs[?OutputKey=='AlertTopicArn'].OutputValue" --output text
    aws sns subscribe --topic-arn $T --protocol email --notification-endpoint YOUR_EMAIL
@@ -202,6 +202,16 @@ Each upload predicts that tour and loads the model odds into the lay bot. A seco
 - **After a retrain:** upload the new bundles. A new `SEASON_SUFFIX` also needs a redeploy.
 - **After `paper_trader.py refit`:** upload `model_params.json` to `Output/PaperTrades/`.
 
+#### Alerts and fallbacks
+
+Both bots depend on ESPN's public scoreboard, which is free but occasionally stops updating. During the 2026 Australian Open it stalled at the start of round 3 and did not recover before round 4, so the leader bot never saw the 54-hole leader. Tour-Tips publishes completed events only, and the DP World Tour and PGA Tour of Australasia sites refuse automated requests, so no second live source was available. The failures are therefore reported rather than worked around:
+
+- **ESPN misses the end of round 3.** Betfair takes a winner market out of play between rounds and lists the next round's start. When a market is out of play with a start about 3 days after the first round's, and ESPN has not shown that event, `paper_trader.py` sends one email per market with the best back prices. The leader can then be logged by hand before round 4.
+- **A run fails.** The `ErrorAlarm` CloudWatch alarm sends an email when a run fails on every attempt (3 or more errors in an hour), and a second email once runs succeed again. Lambda retries a failed run twice, so a single transient error does not trigger it.
+- **ESPN does not finalise an event.** The lay bot settles Top N markets from ESPN's final 72-hole totals. If ESPN has not finalised an event 5 days after the off, the totals are taken from Tour-Tips' round scores instead. For the 2026 Australian PGA Championship, the two sources gave identical settlements for all 156 players in each Top N market.
+
+All emails go through the SNS topic `AlertTopic` (step 7).
+
 #### Leader bot report
 
 `python analysis/paper_trader.py report` reads the bet log at `$GOLF_ROOT/Output/PaperTrades/paper_trades.csv`, or this repository's `Output/PaperTrades/` when `GOLF_ROOT` is unset. It prints:
@@ -211,22 +221,15 @@ Each upload predicts that tour and loads the model odds into the lay bot. A seco
 
 Suspect bets (a leader by 3+ priced above 2.5) are left out of everything. DP World Tour is the live pick; PGA rows are watch-only.
 
-**From the GitHub bot** (the private `golf-paper-trader` repository, which commits its state after every run). Point `GOLF_ROOT` at a clone of it, so this repository's own state is left alone. In PowerShell:
-```
-git -C ../golf-paper-trader pull --ff-only
-$env:GOLF_ROOT = (Resolve-Path ../golf-paper-trader).Path
-python analysis/paper_trader.py report
-Remove-Item Env:GOLF_ROOT
-```
-The GitHub bot prices on Smarkets throughout: Betfair refuses logins from GitHub's runners.
-
-**From the AWS bot.** Copy its state from S3 into this repository, then report with `GOLF_ROOT` unset:
+Copy the bot state from S3 into this repository, then report with `GOLF_ROOT` unset:
 ```
 aws s3 sync s3://BUCKET/Output/PaperTrades Output/PaperTrades
 python analysis/paper_trader.py report
 ```
 
 For the bet-by-bet rows, open `paper_trades.csv` in the same folder. Its `pnl` column is before commission.
+
+The bots ran on GitHub Actions in the private `golf-paper-trader` repository until 15/11/2026. That repository is now archived and holds a backup of the bot code, and its `Output/` is frozen at that date. Its bets were priced on Smarkets throughout, as Betfair refuses logins from GitHub's runners.
 
 ## Background
 
